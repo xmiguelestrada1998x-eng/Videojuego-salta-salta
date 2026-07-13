@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>¡Salta Salta! — Cami, José, Valen y Paita</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Gochi+Hand&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; }
+  body {
+    font-family:'Patrick Hand', 'Comic Sans MS', cursive;
+    background:#fdf6e3;
+    background-image:
+      radial-gradient(#e8ddc0 1.2px, transparent 1.2px);
+    background-size:26px 26px;
+    display:flex; align-items:center; justify-content:center;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  #wrap { position:relative; }
+  canvas {
+    display:block;
+    border:4px solid #4a3f35;
+    border-radius:18px;
+    box-shadow:6px 6px 0 rgba(74,63,53,.25);
+    background:#dff3fb;
+  }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position:absolute; inset:4px; border-radius:14px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(253,246,227,.94);
+    text-align:center; padding:16px; z-index:10;
+    overflow-y:auto;
+  }
+  .hidden { display:none !important; }
+  h1 {
+    font-family:'Gochi Hand', cursive;
+    font-size:clamp(34px, 9vw, 52px);
+    color:#4a3f35; transform:rotate(-2deg);
+    text-shadow:3px 3px 0 #ffd166;
+    margin-bottom:4px;
+  }
+  .sub { font-size:19px; color:#7a6c5d; margin-bottom:14px; }
+  .chars { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; max-width:360px; margin-bottom:14px; }
+  .card {
+    background:#fff; border:3px solid #4a3f35; border-radius:14px;
+    padding:6px 4px 8px; cursor:pointer; transition:transform .12s;
+    box-shadow:3px 3px 0 rgba(74,63,53,.2);
+  }
+  .card:active { transform:scale(.95); }
+  .card.sel { background:#fff3c4; transform:rotate(-2deg) scale(1.04); border-color:#e07a5f; }
+  .card canvas { border:none; box-shadow:none; background:transparent; margin:0 auto; }
+  .cname { font-size:17px; color:#4a3f35; line-height:1.05; }
+  .cpow { font-size:12px; color:#8a7b6a; line-height:1.15; }
+  .btn {
+    font-family:'Gochi Hand', cursive;
+    font-size:26px; color:#fff; background:#e07a5f;
+    border:3px solid #4a3f35; border-radius:14px;
+    padding:8px 34px; cursor:pointer;
+    box-shadow:4px 4px 0 rgba(74,63,53,.3);
+    transform:rotate(-1deg);
+  }
+  .btn:active { transform:rotate(-1deg) scale(.94); box-shadow:2px 2px 0 rgba(74,63,53,.3); }
+  .tip { font-size:15px; color:#8a7b6a; margin-top:12px; line-height:1.3; }
+  .bigscore { font-family:'Gochi Hand',cursive; font-size:46px; color:#e07a5f; margin:2px 0 10px; }
+
+  /* ---------- HUD & touch controls ---------- */
+  #hud {
+    position:absolute; top:12px; left:12px; right:12px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    pointer-events:none; z-index:5;
+  }
+  #score {
+    font-family:'Gochi Hand',cursive; font-size:26px; color:#4a3f35;
+    background:rgba(255,255,255,.75); border:2.5px solid #4a3f35;
+    border-radius:12px; padding:0 12px; transform:rotate(-1.5deg);
+  }
+  #swapBtn {
+    pointer-events:auto;
+    width:58px; height:58px; border-radius:50%;
+    background:#fff; border:3px solid #4a3f35;
+    box-shadow:3px 3px 0 rgba(74,63,53,.25);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:11px; flex-direction:column; color:#7a6c5d;
+  }
+  #swapBtn canvas { border:none; box-shadow:none; background:transparent; }
+  #controls {
+    position:absolute; bottom:12px; left:12px; right:12px;
+    display:flex; justify-content:space-between; align-items:flex-end;
+    z-index:5; pointer-events:none;
+  }
+  .padBtn {
+    pointer-events:auto;
+    width:64px; height:64px; border-radius:50%;
+    background:rgba(255,255,255,.85); border:3px solid #4a3f35;
+    box-shadow:3px 3px 0 rgba(74,63,53,.25);
+    font-size:30px; color:#4a3f35;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .padBtn:active { transform:scale(.92); }
+  #powerBtn {
+    width:76px; height:76px; font-family:'Gochi Hand',cursive; font-size:17px;
+    background:#ffd166; position:relative; overflow:hidden; line-height:1;
+    text-align:center;
+  }
+  #powerBtn .cd {
+    position:absolute; left:0; bottom:0; width:100%; background:rgba(74,63,53,.28);
+    height:0%; pointer-events:none;
+  }
+  #powerBtn span { position:relative; z-index:1; }
+  #moveL { margin-right:8px; }
+  .lr { display:flex; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="score">0 m</div>
+    <div id="swapBtn" title="Cambiar personaje">
+      <canvas id="swapFace" width="34" height="34"></canvas>
+      cambiar
+    </div>
+  </div>
+
+  <!-- controles táctiles -->
+  <div id="controls" class="hidden">
+    <div class="lr">
+      <div class="padBtn" id="moveL">◀</div>
+      <div class="padBtn" id="moveR">▶</div>
+    </div>
+    <div class="padBtn" id="powerBtn"><div class="cd"></div><span id="powerLabel">Poder</span></div>
+  </div>
+
+  <!-- pantalla de inicio -->
+  <div id="startScreen" class="overlay">
+    <h1>¡Salta Salta!</h1>
+    <div class="sub">Elige con quién empezar</div>
+    <div class="chars" id="charGrid"></div>
+    <button class="btn" id="startBtn">¡Jugar!</button>
+    <div class="tip">📱 Arrastra el dedo por la pantalla para moverte<br>o usa ◀ ▶ · botón amarillo = poder especial<br>Puedes cambiar de personaje mientras juegas 🌟</div>
+  </div>
+
+  <!-- pantalla de game over -->
+  <div id="overScreen" class="overlay hidden">
+    <h1 style="font-size:40px">¡Ay, no!</h1>
+    <div class="sub" id="overMsg">Te caíste…</div>
+    <div class="bigscore" id="finalScore">0 m</div>
+    <div class="sub" id="bestScore">Mejor: 0 m</div>
+    <button class="btn" id="retryBtn">Otra vez</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- setup ----------
+  const W = 400, H = 700;
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  cv.width = W; cv.height = H;
+
+  function fit() {
+    const s = Math.min(window.innerWidth / (W + 20), window.innerHeight / (H + 20), 1);
+    cv.style.width = (W * s) + 'px';
+    cv.style.height = (H * s) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // ---------- personajes ----------
+  const CHARS = [
+    { name:'Cami',  color:'#9ad98d', dark:'#5da34f', power:'Doble salto',
+      desc:'¡Salta otra vez en el aire!', label:'¡Doble\nsalto!' },
+    { name:'José',  color:'#6ec6ff', dark:'#3d8fc4', power:'Súper salto',
+      desc:'Su próximo rebote es gigante', label:'¡Súper\nsalto!' },
+    { name:'Valen', color:'#f28ab2', dark:'#c9557f', power:'Planear',
+      desc:'Mantén el botón para caer lentito', label:'¡Planear!' },
+    { name:'Paita', color:'#e0559b', dark:'#a83271', power:'Burbuja',
+      desc:'Una burbuja la protege un ratito', label:'¡Burbuja!' },
+    { name:'Victoria', color:'#c5a3e8', dark:'#9a6fd0', power:'Berrinche',
+      desc:'Su llanto espanta a los pájaros', label:'¡Berrinche!' },
+    { name:'Vane mamá', color:'#ffe4a3', dark:'#d9ab4f', power:'Vuelo de ángel',
+      desc:'Vuela hacia arriba un momentito', label:'¡Volar!' },
+  ];
+  const COOLDOWN = [0, 300, 0, 480, 360, 520]; // frames (Cami y Valen se controlan distinto)
+
+  // ---------- dibujo a mano ----------
+  let frame = 0;
+  const wob = (seed, amp = 1.6) => Math.sin(seed * 12.9898 + ((frame / 14) | 0)) * amp;
+
+  function sketchRect(x, y, w, h, seed, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(x + wob(seed), y + wob(seed + 1));
+    ctx.lineTo(x + w + wob(seed + 2), y + wob(seed + 3));
+    ctx.lineTo(x + w + wob(seed + 4), y + h + wob(seed + 5));
+    ctx.lineTo(x + wob(seed + 6), y + h + wob(seed + 7));
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+
+  function star(c, x, y, r, fill) {
+    c.save(); c.translate(x, y); c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? r : r * .45;
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      i === 0 ? c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr)
+              : c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    c.closePath(); c.fillStyle = fill; c.fill();
+    c.strokeStyle = '#4a3f35'; c.lineWidth = 2; c.stroke();
+    c.restore();
+  }
+
+  function drawChar(c, ci, x, y, size, vy = 0, blink = false) {
+    const ch = CHARS[ci];
+    const squash = Math.max(-.18, Math.min(.18, vy * 0.012));
+    c.save();
+    c.translate(x, y);
+    c.scale(1 - squash, 1 + squash);
+    c.lineWidth = 3; c.lineJoin = 'round';
+    c.strokeStyle = '#4a3f35';
+
+    {
+      if (ci === 3) { // Paita: melena de heroína detrás
+        c.fillStyle = '#5b3a29';
+        c.beginPath(); c.ellipse(0, -size*.08, size*.8, size*.78, 0, 0, 7); c.fill(); c.stroke();
+        // mechones que caen a los lados
+        c.beginPath(); c.ellipse(-size*.62, size*.32, size*.24, size*.52, .25, 0, 7); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse( size*.62, size*.32, size*.24, size*.52, -.25, 0, 7); c.fill(); c.stroke();
+      }
+      if (ci === 5) { // Tía Pon Pon: alas de ángel detrás
+        const fl = Math.sin(frame * .25) * .25;
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(-size*.78, -size*.12, size*.52, size*.24, -.55 - fl, 0, 7); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(-size*.7,  size*.14, size*.4,  size*.18, -.35 - fl, 0, 7); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse( size*.78, -size*.12, size*.52, size*.24,  .55 + fl, 0, 7); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse( size*.7,  size*.14, size*.4,  size*.18,  .35 + fl, 0, 7); c.fill(); c.stroke();
+      }
+      if (ci === 0) { // Cami: dinosaurio (cola y crestas detrás del cuerpo)
+        c.fillStyle = ch.dark;
+        // colita
+        c.beginPath();
+        c.moveTo(-size*.4, size*.3);
+        c.quadraticCurveTo(-size*1.15, size*.52, -size*1.22, size*.05);
+        c.quadraticCurveTo(-size*.82, size*.3, -size*.38, 0);
+        c.closePath(); c.fill(); c.stroke();
+        // crestas
+        for (const a of [-2.2, -1.57, -0.94]) {
+          const sx = Math.cos(a) * size*.6, sy = Math.sin(a) * size*.66;
+          c.save(); c.translate(sx, sy); c.rotate(a + Math.PI/2);
+          c.beginPath();
+          c.moveTo(-size*.17, size*.06); c.lineTo(0, -size*.36); c.lineTo(size*.17, size*.06);
+          c.closePath(); c.fill(); c.stroke();
+          c.restore();
+        }
+      }
+      if (ci === 1) { // José: capa de superhéroe detrás
+        const wv = Math.sin(frame * .15) * size * .07;
+        c.fillStyle = '#e05252';
+        c.beginPath();
+        c.moveTo(-size*.48, -size*.22);
+        c.lineTo(size*.48, -size*.22);
+        c.lineTo(size*.88, size*.78 + wv);
+        c.quadraticCurveTo(size*.42, size*.6, 0, size*.82 - wv);
+        c.quadraticCurveTo(-size*.42, size*.62, -size*.88, size*.75 + wv);
+        c.closePath(); c.fill(); c.stroke();
+      }
+      // cuerpo redondito
+      c.fillStyle = ch.color;
+      c.beginPath(); c.ellipse(0, 0, size*.66, size*.72, 0, 0, 7); c.fill(); c.stroke();
+      if (ci === 0) { // pancita y naricitas de dino
+        c.fillStyle = '#dcf3cd';
+        c.beginPath(); c.ellipse(0, size*.36, size*.4, size*.3, 0, 0, 7); c.fill();
+        c.fillStyle = '#4a3f35';
+        c.beginPath(); c.arc(-size*.1, size*.02, size*.04, 0, 7); c.fill();
+        c.beginPath(); c.arc( size*.1, size*.02, size*.04, 0, 7); c.fill();
+      }
+      if (ci === 1) { // José: antifaz y emblema
+        c.fillStyle = ch.dark;
+        c.beginPath(); c.ellipse(0, -size*.12, size*.44, size*.18, 0, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(-size*.22, -size*.12, size*.13, size*.11, 0, 0, 7); c.fill();
+        c.beginPath(); c.ellipse( size*.22, -size*.12, size*.13, size*.11, 0, 0, 7); c.fill();
+        star(c, 0, size*.42, size*.17, '#ffd166');
+      }
+      if (ci === 2) { // Valen: corona de princesa
+        c.fillStyle = '#ffd166';
+        c.beginPath();
+        c.moveTo(-size*.34, -size*.58);
+        c.lineTo(-size*.36, -size*.9);
+        c.lineTo(-size*.17, -size*.7);
+        c.lineTo(0, -size*.98);
+        c.lineTo(size*.17, -size*.7);
+        c.lineTo(size*.36, -size*.9);
+        c.lineTo(size*.34, -size*.58);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#e05252';
+        c.beginPath(); c.arc(0, -size*.7, size*.06, 0, 7); c.fill();
+      }
+      if (ci === 3) { // Paita: tiara dorada de Mujer Maravilla
+        c.fillStyle = '#ffd166';
+        c.beginPath();
+        c.moveTo(-size*.5, -size*.3);
+        c.quadraticCurveTo(0, -size*.64, size*.5, -size*.3);
+        c.quadraticCurveTo(0, -size*.42, -size*.5, -size*.3);
+        c.closePath(); c.fill(); c.stroke();
+        star(c, 0, -size*.44, size*.11, '#f4b942');
+      }
+      if (ci === 4) { // Victoria: rulito de bebé y babero
+        c.strokeStyle = '#4a3f35'; c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(0, -size*.68);
+        c.quadraticCurveTo(-size*.06, -size*.95, size*.14, -size*.92);
+        c.quadraticCurveTo(size*.26, -size*.88, size*.16, -size*.78);
+        c.stroke();
+        c.lineWidth = 3;
+        // babero
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(0, size*.44, size*.32, size*.24, 0, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#f28ab2';
+        c.beginPath(); c.arc(0, size*.44, size*.08, 0, 7); c.fill();
+      }
+      if (ci === 5) { // Tía Pon Pon: aureola dorada
+        c.strokeStyle = '#f4b942'; c.lineWidth = 4;
+        c.beginPath(); c.ellipse(0, -size*.92, size*.32, size*.11, 0, 0, 7); c.stroke();
+        c.strokeStyle = '#4a3f35'; c.lineWidth = 3;
+      }
+    }
+    // ojos
+    c.fillStyle = '#4a3f35';
+    const eh = blink ? size*.02 : size*.09;
+    c.beginPath(); c.ellipse(-size*.22, -size*.12, size*.07, eh, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse( size*.22, -size*.12, size*.07, eh, 0, 0, 7); c.fill();
+    // sonrisa (Victoria tiene chupete)
+    if (ci === 4) {
+      c.fillStyle = '#f28ab2';
+      c.beginPath(); c.ellipse(0, size*.14, size*.15, size*.11, 0, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff';
+      c.beginPath(); c.arc(0, size*.13, size*.05, 0, 7); c.fill();
+    } else {
+      c.beginPath(); c.arc(0, size*.08, size*.18, .25, Math.PI - .25); c.stroke();
+    }
+    // cachetes
+    c.fillStyle = 'rgba(240,120,120,.4)';
+    c.beginPath(); c.arc(-size*.38, size*.06, size*.1, 0, 7); c.fill();
+    c.beginPath(); c.arc( size*.38, size*.06, size*.1, 0, 7); c.fill();
+    c.restore();
+  }
+  function sketchWith(c, fn) { /* helper vacío para compat */ }
+
+  // ---------- retratos en tarjetas / botón swap ----------
+  const grid = document.getElementById('charGrid');
+  let selected = 0;
+  CHARS.forEach((ch, i) => {
+    const card = document.createElement('div');
+    card.className = 'card' + (i === 0 ? ' sel' : '');
+    const pc = document.createElement('canvas');
+    pc.width = 62; pc.height = 62;
+    card.appendChild(pc);
+    const n = document.createElement('div'); n.className = 'cname'; n.textContent = ch.name;
+    const p = document.createElement('div'); p.className = 'cpow'; p.textContent = '⭐ ' + ch.power;
+    const d = document.createElement('div'); d.className = 'cpow'; d.textContent = ch.desc;
+    card.append(n, p, d);
+    drawChar(pc.getContext('2d'), i, 31, 34, 19);
+    card.addEventListener('click', () => {
+      selected = i;
+      document.querySelectorAll('.card').forEach((el, j) => el.classList.toggle('sel', j === i));
+    });
+    grid.appendChild(card);
+  });
+
+  const swapFace = document.getElementById('swapFace').getContext('2d');
+  function paintSwapFace() {
+    swapFace.clearRect(0, 0, 34, 34);
+    drawChar(swapFace, (cur + 1) % CHARS.length, 17, 18, 11);
+  }
+
+  // ---------- estado del juego ----------
+  let running = false, cur = 0, best = 0;
+  let px, py, pvx, pvy, camY, score, plats, enemies, parts, items;
+  let cd, superReady, glide, shieldT, canDouble, swapCd, dead, flyT, wailT;
+  const GRAV = 0.42, JUMP = -12.5, SUPER = -19.5, SPD = 4.6;
+  let platId = 0;
+  let lastSolidY = H; // y de la última plataforma sólida generada
+
+  function newPlat(y, forceNormal) {
+    const hard = Math.min(score / 120, 1);
+    let type = 'normal';
+    if (!forceNormal) {
+      const r = Math.random();
+      if (r < 0.14 * hard + 0.04) type = 'movil';
+      else if (r < 0.3 * hard + 0.08) type = 'fragil';
+      else if (r < 0.3 * hard + 0.16) type = 'resorte'; // ¡trampolín!
+    }
+    // regla anti-atasco: si la última sólida quedó lejos, esta debe ser sólida
+    if (type === 'fragil' && lastSolidY - y > 145) type = 'normal';
+    if (type !== 'fragil') lastSolidY = y;
+    return {
+      id: platId++,
+      x: 20 + Math.random() * (W - 110), y,
+      w: 74, h: 14, type,
+      dir: Math.random() < .5 ? -1 : 1,
+      broken: false, breakT: 0,
+    };
+  }
+
+  function reset() {
+    px = W / 2; py = H - 120; pvx = 0; pvy = JUMP;
+    camY = 0; score = 0; dead = false;
+    cd = 0; superReady = false; glide = false; shieldT = 0; canDouble = true; swapCd = 0; flyT = 0; wailT = 0;
+    plats = []; enemies = []; parts = []; items = [];
+    lastSolidY = H - 80;
+    plats.push({ id: platId++, x: W/2 - 45, y: H - 80, w: 90, h: 14, type:'normal', dir:1, broken:false, breakT:0 });
+    for (let y = H - 160; y > -H; y -= 62 + Math.random() * 28) plats.push(newPlat(y, y > H - 400));
+    frame = 0;
+    document.getElementById('powerLabel').textContent = CHARS[cur].label.replace('\n', ' ');
+    paintSwapFace();
+  }
+
+  // ---------- entrada ----------
+  const keys = {};
+  addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); powerDown(); }
+    if (e.key.toLowerCase() === 'c') swapChar();
+  });
+  addEventListener('keyup', e => {
+    keys[e.key] = false;
+    if (e.key === ' ' || e.key === 'ArrowUp') powerUp();
+  });
+
+  let touchL = false, touchR = false;
+  const hold = (id, on, off) => {
+    const el = document.getElementById(id);
+    const start = e => { e.preventDefault(); on(); };
+    const end = e => { e.preventDefault(); off(); };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointerleave', end);
+    el.addEventListener('pointercancel', end);
+  };
+  hold('moveL', () => touchL = true, () => touchL = false);
+  hold('moveR', () => touchR = true, () => touchR = false);
+  hold('powerBtn', powerDown, powerUp);
+  document.getElementById('swapBtn').addEventListener('pointerdown', e => { e.preventDefault(); swapChar(); });
+
+  // arrastre del dedo sobre la pantalla: el personaje sigue al dedo
+  let dragX = null;
+  function toCanvasX(e) {
+    const r = cv.getBoundingClientRect();
+    return (e.clientX - r.left) / r.width * W;
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (!running) return;
+    e.preventDefault();
+    dragX = toCanvasX(e);
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (dragX !== null) dragX = toCanvasX(e);
+  });
+  const endDrag = () => { dragX = null; };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+
+  function swapChar() {
+    if (!running || swapCd > 0) return;
+    cur = (cur + 1) % CHARS.length;
+    swapCd = 45;
+    cd = 0; superReady = false; glide = false; canDouble = true; flyT = 0;
+    document.getElementById('powerLabel').textContent = CHARS[cur].label.replace('\n', ' ');
+    paintSwapFace();
+    burst(px, py, CHARS[cur].color, 14);
+  }
+
+  function powerDown() {
+    if (!running) return;
+    if (cur === 0) { // Cami: doble salto
+      if (canDouble && pvy > -3) { pvy = JUMP * 0.95; canDouble = false; burst(px, py + 16, '#9ad98d', 10); }
+    } else if (cur === 1) { // José: súper salto
+      if (cd <= 0 && !superReady) { superReady = true; cd = COOLDOWN[1]; burst(px, py, '#6ec6ff', 8); }
+    } else if (cur === 2) { // Valen: planear
+      glide = true;
+    } else if (cur === 3) { // Paita: burbuja
+      if (cd <= 0) { shieldT = 210; cd = COOLDOWN[3]; }
+    } else if (cur === 4) { // Victoria: berrinche que espanta pájaros
+      if (cd <= 0) {
+        cd = COOLDOWN[4]; wailT = 45;
+        for (const e of enemies) {
+          const dx = e.x - px, dy = e.y - py;
+          if (dx*dx + dy*dy < 190*190) { e.dead = true; burst(e.x, e.y, '#c5a3e8', 12); }
+        }
+        burst(px, py, '#fff', 16);
+      }
+    } else if (cur === 5) { // Tía Pon Pon: vuelo de ángel
+      if (cd <= 0) { flyT = 75; cd = COOLDOWN[5]; }
+    }
+  }
+  function powerUp() { glide = false; }
+
+  // ---------- partículas ----------
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) parts.push({
+      x, y, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5 - 1,
+      life: 26 + Math.random() * 14, color
+    });
+  }
+
+  // ---------- lógica ----------
+  function spawnEnemyMaybe(topY) {
+    if (score > 25 && Math.random() < 0.16) {
+      let type = 'bird';
+      if (score > 330 && Math.random() < .6) type = 'ufo';
+      else if (score > 150 && Math.random() < .6) type = 'bat';
+      enemies.push({
+        type,
+        x: Math.random() * (W - 80) + 40, y: topY - 30,
+        vx: (Math.random() < .5 ? -1 : 1) *
+            ((type === 'ufo' ? 1.5 : 1) + Math.min(score / 300, 1.4)),
+        r: 18, flap: Math.random() * 7
+      });
+    }
+  }
+
+  function update() {
+    frame++;
+    if (swapCd > 0) swapCd--;
+    if (cd > 0 && !(cur === 1 && superReady)) cd--;
+    if (shieldT > 0) shieldT--;
+
+    // mover
+    if (dragX !== null) {
+      // sigue al dedo con suavidad
+      const want = Math.max(-7.5, Math.min(7.5, (dragX - px) * 0.28));
+      pvx += (want - pvx) * 0.45;
+    } else {
+      const left = keys['ArrowLeft'] || keys['a'] || touchL;
+      const right = keys['ArrowRight'] || keys['d'] || touchR;
+      pvx += ((right ? SPD : 0) - (left ? SPD : 0) - pvx) * 0.25;
+    }
+    px += pvx;
+    if (dragX !== null) {
+      px = Math.max(6, Math.min(W - 6, px)); // con el dedo no hay teletransporte de bordes
+    } else {
+      if (px < -20) px = W + 20;
+      if (px > W + 20) px = -20;
+    }
+
+    // gravedad / planear de Valen
+    const g = (cur === 2 && glide && pvy > 0) ? GRAV * 0.16 : GRAV;
+    pvy += g;
+    if (cur === 2 && glide && pvy > 2.2) pvy = 2.2;
+    // vuelo de la tía Pon Pon
+    if (flyT > 0) {
+      flyT--;
+      pvy += (-7 - pvy) * 0.3;
+      if (frame % 3 === 0) burst(px + (Math.random()-.5)*24, py + 24, '#fff', 1);
+    }
+    if (wailT > 0) wailT--;
+    py += pvy;
+
+    // rebote en plataformas (solo cayendo)
+    if (pvy > 0) {
+      for (const p of plats) {
+        if (p.broken) continue;
+        if (px > p.x - 12 && px < p.x + p.w + 12 &&
+            py + 20 > p.y && py + 20 < p.y + p.h + pvy + 4) {
+          if (p.type === 'fragil') { p.broken = true; p.breakT = 1; burst(p.x + p.w/2, p.y, '#c9a06a', 8); continue; }
+          let j = JUMP;
+          if (p.type === 'resorte') { j = -20.5; burst(px, py + 20, '#ff8c66', 14); }
+          if (cur === 1 && superReady) {
+            j = p.type === 'resorte' ? -24 : SUPER; // ¡se combinan!
+            superReady = false; burst(px, py + 20, '#6ec6ff', 16);
+          }
+          pvy = j; canDouble = true;
+          burst(px, py + 20, '#fff', 5);
+          break;
+        }
+      }
+    }
+
+    // cámara sube
+    const lift = H * 0.42;
+    if (py < lift) {
+      const d = lift - py;
+      py = lift; camY += d;
+      for (const p of plats) p.y += d;
+      for (const e of enemies) e.y += d;
+      for (const q of parts) q.y += d;
+      for (const it of items) it.y += d;
+      score = Math.max(score, Math.floor(camY / 10));
+    }
+
+    // reciclar plataformas
+    let topY = Infinity;
+    plats = plats.filter(p => p.y < H + 40 && !(p.broken && p.breakT > 30));
+    for (const p of plats) {
+      if (p.y < topY) topY = p.y;
+      if (p.type === 'movil') {
+        p.x += p.dir * (1 + Math.min(score/400, 1.2));
+        if (p.x < 6 || p.x + p.w > W - 6) p.dir *= -1;
+      }
+      if (p.broken) p.breakT++;
+    }
+    while (topY > -60) {
+      const gap = 62 + Math.random() * (30 + Math.min(score/8, 34));
+      topY -= gap;
+      const np = newPlat(topY);
+      plats.push(np);
+      if (np.type !== 'fragil' && Math.random() < 0.055) {
+        items.push({ x: np.x + np.w / 2, y: np.y - 34 });
+      }
+      spawnEnemyMaybe(topY);
+    }
+
+    // enemigos
+    enemies = enemies.filter(e => e.y < H + 60);
+    for (const e of enemies) {
+      e.x += e.vx; e.flap += 0.25;
+      if (e.type === 'bat') e.y += Math.sin(e.flap * 1.1) * 1.7; // vuela en olas
+      if (e.type === 'ufo') e.y += Math.sin(e.flap * 0.5) * 0.7; // flota
+      if (e.x < 24 || e.x > W - 24) e.vx *= -1;
+      const dx = px - e.x, dy = py - e.y;
+      if (dx*dx + dy*dy < (e.r + 16) * (e.r + 16)) {
+        if (shieldT > 0) {
+          e.dead = true; burst(e.x, e.y, '#b7a5ff', 14); shieldT = Math.min(shieldT, 40);
+        } else if (pvy > 2 && py < e.y - 6) {
+          e.dead = true; pvy = JUMP; burst(e.x, e.y, '#ffd166', 14);
+        } else {
+          gameOver('¡Un pájaro gruñón te atrapó!');
+        }
+      }
+    }
+    enemies = enemies.filter(e => !e.dead);
+
+    // estrellas de impulso
+    items = items.filter(it => it.y < H + 40);
+    for (const it of items) {
+      const dx = px - it.x, dy = py - it.y;
+      if (dx*dx + dy*dy < 30*30) {
+        it.taken = true;
+        pvy = -23; canDouble = true;
+        burst(it.x, it.y, '#ffd166', 18);
+      }
+    }
+    items = items.filter(it => !it.taken);
+
+    // partículas
+    for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += .12; q.life--; }
+    parts = parts.filter(q => q.life > 0);
+
+    // caída
+    if (py > H + 40) gameOver('Te caíste… ¡casi lo logras!');
+  }
+
+  // ---------- render ----------
+  function drawCloud(x, y, s, seed) {
+    ctx.strokeStyle = 'rgba(74,63,53,.35)'; ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x + wob(seed), y, 16*s, Math.PI*.5, Math.PI*1.5);
+    ctx.arc(x + 16*s, y - 12*s, 14*s, Math.PI, Math.PI*1.95);
+    ctx.arc(x + 34*s, y - 8*s, 12*s, Math.PI*1.2, Math.PI*1.98);
+    ctx.arc(x + 44*s, y + wob(seed+2), 14*s, Math.PI*1.5, Math.PI*.5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  // ---------- colores del cielo por altura ----------
+  const SKY_STOPS = [
+    { h: 0,   top: [174, 230, 245], bot: [223, 246, 253] }, // día
+    { h: 220, top: [247, 148, 110], bot: [255, 214, 156] }, // atardecer
+    { h: 460, top: [43, 45, 94],    bot: [92, 97, 160] },   // noche
+    { h: 760, top: [11, 13, 42],    bot: [35, 38, 80] },    // espacio
+  ];
+  function mixc(a, b, t) {
+    return `rgb(${a[0]+(b[0]-a[0])*t|0},${a[1]+(b[1]-a[1])*t|0},${a[2]+(b[2]-a[2])*t|0})`;
+  }
+  function skyColors(alt) {
+    let i = 0;
+    while (i < SKY_STOPS.length - 1 && alt > SKY_STOPS[i + 1].h) i++;
+    if (i >= SKY_STOPS.length - 1) {
+      const s = SKY_STOPS[SKY_STOPS.length - 1];
+      return [mixc(s.top, s.top, 0), mixc(s.bot, s.bot, 0)];
+    }
+    const a = SKY_STOPS[i], b = SKY_STOPS[i + 1];
+    const t = (alt - a.h) / (b.h - a.h);
+    return [mixc(a.top, b.top, t), mixc(a.bot, b.bot, t)];
+  }
+
+  function render() {
+    // ---- cielo por fases: día → atardecer → noche → espacio ----
+    const alt = camY / 10; // altura en metros
+    const [topC, botC] = skyColors(alt);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, topC); grad.addColorStop(1, botC);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // estrellas (aparecen de noche y en el espacio)
+    const starA = Math.max(0, Math.min(1, (alt - 300) / 140));
+    if (starA > 0) {
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 46; i++) {
+        const sx = (i * 137.5) % W;
+        const sy = (((i * 251.3) % H) + camY * 0.15) % H;
+        const tw = .5 + .5 * Math.sin(frame * .05 + i * 2.3);
+        ctx.globalAlpha = starA * (0.35 + 0.65 * tw);
+        ctx.beginPath(); ctx.arc(sx, sy, i % 6 === 0 ? 2.2 : 1.3, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // nubes de fondo (se van quedando abajo)
+    const cloudA = Math.max(0, 1 - Math.max(0, alt - 240) / 220);
+    if (cloudA > 0) {
+      ctx.globalAlpha = cloudA;
+      for (let i = 0; i < 5; i++) {
+        const cy = ((i * 173 + camY * 0.3) % (H + 120)) - 60;
+        drawCloud((i * 97) % (W - 80) + 10, H - cy, 0.8 + (i % 3) * 0.3, i * 3.7);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // sol garabato (de día)
+    const sunA = Math.max(0, 1 - Math.max(0, alt - 130) / 170);
+    if (sunA > 0) {
+      ctx.globalAlpha = sunA;
+      ctx.strokeStyle = '#f4b942'; ctx.fillStyle = '#ffd166'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(W - 60, 70 + wob(9, 2), 26, 0, 7); ctx.fill(); ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + frame * 0.002;
+        ctx.beginPath();
+        ctx.moveTo(W - 60 + Math.cos(a) * 32, 70 + Math.sin(a) * 32);
+        ctx.lineTo(W - 60 + Math.cos(a) * 42, 70 + Math.sin(a) * 42);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // luna (de noche)
+    const moonA = Math.max(0, Math.min(1, (alt - 360) / 140));
+    if (moonA > 0) {
+      ctx.globalAlpha = moonA;
+      ctx.fillStyle = '#f5f0dc'; ctx.strokeStyle = '#c9c0a0'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(70, 80 + wob(4, 2), 24, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d9d2b5'; // cráteres
+      ctx.beginPath(); ctx.arc(62, 74, 5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(78, 88, 3.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(74, 70, 2.5, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // planeta anillado (en el espacio)
+    const spaceA = Math.max(0, Math.min(1, (alt - 620) / 160));
+    if (spaceA > 0) {
+      ctx.globalAlpha = spaceA;
+      ctx.fillStyle = '#e8927c'; ctx.strokeStyle = '#4a3f35'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(W - 80, 150, 18, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.ellipse(W - 80, 150, 32, 9, -.35, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // plataformas
+    for (const p of plats) {
+      if (p.broken) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.breakT / 30);
+        sketchRect(p.x, p.y + p.breakT * 2, p.w/2 - 4, p.h, p.id, '#e0c08f', '#8a6a3f');
+        sketchRect(p.x + p.w/2 + 4, p.y + p.breakT * 2.6, p.w/2 - 4, p.h, p.id + 5, '#e0c08f', '#8a6a3f');
+        ctx.restore(); continue;
+      }
+      let fill = '#8fd463', stroke = '#4f7a34';
+      if (p.type === 'fragil') { fill = '#e0c08f'; stroke = '#8a6a3f'; }
+      if (p.type === 'movil') { fill = '#9ecbff'; stroke = '#3d6ea5'; }
+      if (p.type === 'resorte') { fill = '#ffc38a'; stroke = '#c26a2e'; }
+      sketchRect(p.x, p.y, p.w, p.h, p.id, fill, stroke);
+      if (p.type === 'resorte') { // resorte con almohadilla
+        const cxp = p.x + p.w / 2, sq = wob(p.id, 1.5);
+        ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cxp - 8, p.y);
+        ctx.lineTo(cxp + 8, p.y - 3 + sq);
+        ctx.lineTo(cxp - 8, p.y - 6 + sq);
+        ctx.lineTo(cxp + 8, p.y - 9 + sq);
+        ctx.stroke();
+        ctx.fillStyle = '#e05252'; ctx.strokeStyle = '#4a3f35'; ctx.lineWidth = 2.5;
+        ctx.fillRect(cxp - 15, p.y - 15 + sq, 30, 7);
+        ctx.strokeRect(cxp - 15, p.y - 15 + sq, 30, 7);
+      }
+      if (p.type === 'fragil') { // grieta
+        ctx.strokeStyle = stroke; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w*.35, p.y);
+        ctx.lineTo(p.x + p.w*.5, p.y + p.h*.6);
+        ctx.lineTo(p.x + p.w*.62, p.y + p.h);
+        ctx.stroke();
+      }
+    }
+
+    // estrellas de impulso flotando
+    for (const it of items) {
+      const fy = it.y + Math.sin(frame * .08 + it.x) * 3;
+      ctx.globalAlpha = .35 + .25 * Math.sin(frame * .15 + it.x);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(it.x, fy, 16, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      star(ctx, it.x, fy, 11, '#ffd166');
+    }
+
+    // criaturas
+    for (const e of enemies) {
+      ctx.save(); ctx.translate(e.x, e.y);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#4a3f35';
+      const w = Math.sin(e.flap) * 8;
+      if (e.type === 'bat') {
+        // alas puntiagudas
+        ctx.fillStyle = '#5e4b8b';
+        ctx.beginPath();
+        ctx.moveTo(-6, 0); ctx.quadraticCurveTo(-20, -10 + w, -30, -2 + w);
+        ctx.lineTo(-24, 3 + w * .5); ctx.lineTo(-17, 1 + w * .3); ctx.lineTo(-11, 5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(6, 0); ctx.quadraticCurveTo(20, -10 + w, 30, -2 + w);
+        ctx.lineTo(24, 3 + w * .5); ctx.lineTo(17, 1 + w * .3); ctx.lineTo(11, 5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // cuerpo y orejitas
+        ctx.fillStyle = '#7a63b8';
+        ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(-9, -18); ctx.lineTo(-2, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(6, -10); ctx.lineTo(9, -18); ctx.lineTo(2, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, 0, 12, 12, 0, 0, 7); ctx.fill(); ctx.stroke();
+        // ojos y colmillos
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(-4, -2, 3, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -2, 3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#4a3f35';
+        ctx.beginPath(); ctx.arc(-4, -2, 1.4, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -2, 1.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(-2.5, 9); ctx.lineTo(-1, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(4, 5); ctx.lineTo(2.5, 9); ctx.lineTo(1, 5); ctx.closePath(); ctx.fill();
+      } else if (e.type === 'ufo') {
+        // platillo
+        ctx.fillStyle = '#b8c4cc';
+        ctx.beginPath(); ctx.ellipse(0, 3, 22, 8, 0, 0, 7); ctx.fill(); ctx.stroke();
+        // cúpula con alienígena
+        ctx.fillStyle = 'rgba(180,230,255,.75)';
+        ctx.beginPath(); ctx.arc(0, -2, 11, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8fd463';
+        ctx.beginPath(); ctx.arc(0, -5, 5, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4a3f35';
+        ctx.beginPath(); ctx.arc(-1.8, -6, 1.2, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(1.8, -6, 1.2, 0, 7); ctx.fill();
+        // lucecitas parpadeantes
+        for (let i = -1; i <= 1; i++) {
+          ctx.fillStyle = (Math.floor(frame / 12) + i) % 2 === 0 ? '#ffd166' : '#e05252';
+          ctx.beginPath(); ctx.arc(i * 11, 5, 2.4, 0, 7); ctx.fill();
+        }
+      } else { // pájaro gruñón
+        ctx.fillStyle = '#b06ab3';
+        ctx.beginPath(); ctx.ellipse(-16, -4 + w, 12, 6, -.4, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse( 16, -4 + w, 12, 6, .4, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cf8bd1';
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 13, 0, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f4b942';
+        ctx.beginPath(); ctx.moveTo(4, 2); ctx.lineTo(16, 5); ctx.lineTo(4, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-9, -8); ctx.lineTo(-2, -5); ctx.moveTo(9, -8); ctx.lineTo(2, -5); ctx.stroke();
+        ctx.fillStyle = '#4a3f35';
+        ctx.beginPath(); ctx.arc(-5, -2, 2, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc( 5, -2, 2, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // partículas
+    for (const q of parts) {
+      ctx.globalAlpha = Math.min(1, q.life / 20);
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // jugador
+    const blink = (frame % 190) < 6;
+    drawChar(ctx, cur, px, py, 22, pvy, blink);
+
+    // paracaídas de Valen
+    if (cur === 2 && glide && pvy > 0.5) {
+      ctx.strokeStyle = '#4a3f35'; ctx.lineWidth = 2.5; ctx.fillStyle = '#f28ab2';
+      ctx.beginPath(); ctx.arc(px, py - 42, 24, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 22, py - 40); ctx.lineTo(px - 8, py - 14);
+      ctx.moveTo(px + 22, py - 40); ctx.lineTo(px + 8, py - 14);
+      ctx.stroke();
+    }
+    // burbuja de Paita
+    if (shieldT > 0) {
+      ctx.globalAlpha = shieldT < 50 ? (shieldT % 12 < 6 ? .25 : .6) : .55;
+      ctx.strokeStyle = '#7f6bff'; ctx.lineWidth = 3;
+      ctx.fillStyle = 'rgba(180,165,255,.18)';
+      ctx.beginPath(); ctx.arc(px, py, 34 + wob(3, 2), 0, 7); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // indicador de súper salto de José
+    if (cur === 1 && superReady) {
+      ctx.fillStyle = '#3d8fc4';
+      ctx.font = '18px "Gochi Hand", cursive';
+      ctx.textAlign = 'center';
+      ctx.fillText('¡listo! ⤴', px, py - 34);
+    }
+    // berrinche de Victoria
+    if (wailT > 0) {
+      ctx.fillStyle = '#9a6fd0';
+      ctx.font = (22 + Math.sin(frame * .6) * 3) + 'px "Gochi Hand", cursive';
+      ctx.textAlign = 'center';
+      ctx.fillText('¡¡BUAAA!!', px, py - 40 + wob(5, 2));
+    }
+
+    // HUD score
+    document.getElementById('score').textContent = score + ' m';
+    // cooldown visual
+    const cdEl = document.querySelector('#powerBtn .cd');
+    let pct = 0;
+    if (cur === 1) pct = superReady ? 0 : cd / COOLDOWN[1];
+    if (cur === 3) pct = shieldT > 0 ? 0 : cd / COOLDOWN[3];
+    if (cur === 0) pct = canDouble ? 0 : 1;
+    if (cur === 4) pct = cd / COOLDOWN[4];
+    if (cur === 5) pct = flyT > 0 ? 0 : cd / COOLDOWN[5];
+    cdEl.style.height = Math.max(0, pct * 100) + '%';
+  }
+
+  function loop() {
+    if (!running) return;
+    update();
+    if (!dead) render();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- pantallas ----------
+  const startScreen = document.getElementById('startScreen');
+  const overScreen = document.getElementById('overScreen');
+  const hud = document.getElementById('hud');
+  const controls = document.getElementById('controls');
+
+  function startGame() {
+    cur = selected;
+    reset();
+    startScreen.classList.add('hidden');
+    overScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    controls.classList.remove('hidden');
+    running = true; dead = false;
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver(msg) {
+    if (dead) return;
+    dead = true; running = false;
+    best = Math.max(best, score);
+    document.getElementById('overMsg').textContent = msg;
+    document.getElementById('finalScore').textContent = score + ' m';
+    document.getElementById('bestScore').textContent = 'Mejor: ' + best + ' m';
+    hud.classList.add('hidden');
+    controls.classList.add('hidden');
+    overScreen.classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    overScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  });
+})();
+</script>
+</body>
+</html>
